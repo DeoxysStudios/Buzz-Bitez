@@ -15,8 +15,7 @@ Content-Type: application/json
     "username": "test_user",
     "email": "john_doe@rpi.edu",
     "full_name": "John Doe",
-    "password": "password123",
-    "allergens": ["eggs", "soy"]
+    "password": "password123"
 }
 
 ### Update a user (Can only update email, full_name, and allergens)

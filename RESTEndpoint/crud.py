@@ -64,7 +64,7 @@ def _user_to_dict(user: User) -> dict:
         "email": user.email,
         "full_name": user.full_name,
         "banned_until": user.banned_until.isoformat() if user.banned_until else None,
-        "allergens": [a.allergen for a in user.allergens]
+        "allergens": [a.allergen for a in user.allergens] if user.allergens else []
     }
 
 

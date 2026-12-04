@@ -60,7 +60,7 @@ class UserIn(BaseModel):
     email: EmailStr
     full_name: str = Field(min_length=1, max_length=100)
     password: str = Field(min_length=8)
-    allergens: list[str]
+    allergens: list[str] = []
 
     model_config = {"json_schema_extra": {"examples": [
                 {"username": "test_user", "email": "test_user@rpi.edu", "full_name": "Test User", "password": "password123", "allergens": ["Eggs", "Soy"]}
