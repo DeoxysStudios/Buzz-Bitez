@@ -77,3 +77,66 @@ Buzz-Bitez/
     └── notificationResearch_Updated.md
 ```
 
+## 4. Main Application Workflows
+
+### Browsing Food Events
+
+1. A student opens the Alerts page.
+2. `JavaScript/alerts.js` sends a `GET /events` request.
+3. FastAPI retrieves food events from PostgreSQL.
+4. The backend returns event information in JSON format.
+5. JavaScript displays the events on the website.
+
+### Broadcasting Food Events
+
+1. A user fills out the form in `broadcast.html`.
+2. `JavaScript/broadcast.js` collects the event information.
+3. The frontend sends a `POST /events` request.
+4. FastAPI validates the data and saves the event to PostgreSQL.
+5. The event becomes available to students browsing food alerts.
+
+Events can include the name, location, availability times, description, food type, estimated servings, image, and other options.
+
+**Current limitation:** The backend currently accepts the event reporter's username from the frontend. Future improvements should require authentication and determine the reporter from the verified user session.
+
+### User Authentication
+
+Buzz Bitez uses session-based authentication with FastAPI.
+
+1. A user creates an account through `POST /users`.
+2. The user logs in through `POST /login`.
+3. FastAPI verifies the password using its stored Argon2 hash.
+4. The backend creates a signed, HTTP-only session cookie.
+5. The frontend uses `GET /me` to retrieve the authenticated user's information.
+6. When the user logs out, `POST /logout` clears the session.
+
+Authenticated requests include:
+
+```javascript
+credentials: "include"
+```
+
+This allows the browser to send the session cookie.
+
+The Settings page already retrieves account information using `GET /me`. However, some other frontend files still use `localStorage` for account information and should eventually be updated.
+
+## 5. Database Architecture
+
+The PostgreSQL database stores the application's persistent data.
+
+| Table | Purpose |
+| --- | --- |
+| `users` | Usernames, email addresses, full names, password hashes, and account information |
+| `events` | Food event details and the user who reported the event |
+| `event_times` | Event availability start and end times |
+| `event_tags` | Event tags, including food allergens |
+| `likes` | Records of users liking food events |
+
+SQLAlchemy models are defined in `RESTEndpoint/models.py`.
+
+Database operations are implemented in `RESTEndpoint/crud.py`.
+
+Alembic migrations track changes to the database schema.
+
+When adding or modifying database tables, developers should update the SQLAlchemy models and generate a migration rather than manually modifying the database.
+
