@@ -140,3 +140,22 @@ Alembic migrations track changes to the database schema.
 
 When adding or modifying database tables, developers should update the SQLAlchemy models and generate a migration rather than manually modifying the database.
 
+
+## 6. API Endpoints
+
+FastAPI provides REST endpoints that allow the frontend to communicate with the backend. These endpoints handle user accounts, authentication, food events, and interactions with events.
+
+| Method | Endpoint | Purpose |
+| --- | --- | --- |
+| POST | `/users` | Create a new user account |
+| POST | `/login` | Authenticate a user and create a session |
+| GET | `/me` | Retrieve the currently authenticated user |
+| POST | `/logout` | End the current session |
+| GET | `/events` | Retrieve available food events |
+| GET | `/events/{event_id}` | Retrieve details for a specific event |
+| POST | `/events` | Create a new food event |
+| PUT | `/events/{event_id}` | Update an existing event |
+
+The frontend sends HTTP requests to these endpoints, and FastAPI processes the requests and returns the appropriate responses. Most API communication uses JSON.
+
+For the complete list of endpoints, request and response formats, and error codes, see `RESTEndpoint/README.md`.
