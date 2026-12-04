@@ -16,3 +16,64 @@ Buzz Bitez helps students discover and share campus events offering free food. S
 | Migrations | Alembic | Manages database schema changes |
 | Local Infrastructure | Docker Compose | Runs PostgreSQL locally |
 | Authentication | Starlette SessionMiddleware, Argon2 | Session cookies and password verification |
+
+The project currently consists of a web application. Mobile app functionality and automatic notifications are planned features.
+
+## 2. System Overview
+
+```text
+Browser — Buzz Bitez Website (localhost:5500)
+                |
+                | HTML, CSS, JavaScript
+                | HTTP requests and JSON
+                v
+FastAPI Backend (localhost:8000)
+                |
+                | RESTEndpoint.py — API routes
+                | crud.py — Database operations
+                | db.py — Database connection
+                v
+PostgreSQL Database (localhost:5432)
+                |
+                v
+Persistent Docker Volume
+```
+
+The frontend communicates with FastAPI using HTTP requests. FastAPI processes requests, validates information, and interacts with PostgreSQL through SQLAlchemy.
+
+The frontend never accesses the database directly.
+
+## 3. Project Structure
+
+```text
+Buzz-Bitez/
+├── home.html
+├── signup.html
+├── alerts.html
+├── broadcast.html
+├── settings.html
+├── JavaScript/
+│   ├── signup.js        # Signup, login, and logout
+│   ├── navigation.js    # Navigation and profile initials
+│   ├── alerts.js        # Displays food events
+│   ├── broadcast.js     # Submits food events
+│   ├── settings.js      # Profile and notification preferences
+│   └── allergens.js     # Allergen preferences
+├── css/
+├── assets/
+├── manifest.json
+├── RESTEndpoint/
+│   ├── RESTEndpoint.py   # FastAPI endpoints
+│   ├── crud.py           # Database operations
+│   ├── models.py         # Database models
+│   ├── db.py             # Database connection
+│   ├── migrations/       # Alembic migrations
+│   ├── compose.yaml      # Docker configuration
+│   ├── requirements.txt  # Python dependencies
+│   ├── .env.example      # Environment variable template
+│   ├── Testing/          # API testing resources
+│   └── README.md         # Backend documentation
+└── documentation/
+    └── notificationResearch_Updated.md
+```
+
