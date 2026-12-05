@@ -114,3 +114,109 @@ user.age = 31;                     // update a value
 
 const { name, age } = user;        // destructuring
 
+
+### Changing the Page
+The DOM is the browsers live model of your HTML. JS can read it and change it
+
+EX.
+
+const title = document.querySelector('#title'); // finds the first element named title in the HTML
+
+title.textContent = 'New text'; // changes the text inside that element
+
+title.classList.add('highlight'); //adds the CSS class highlight
+
+const li = document.createElement('li'); // creates new memory
+
+li.textContent = 'New item'; // puts text into that new item
+
+document.querySelector('ul').appendChild(li); //makes it appear
+
+### Events
+EX.
+
+const btn = document.querySelector('#btn');
+
+btn.addEventListener('click', () => {console.log('Clicked!'); });
+
+Common Events: click, input, change, submit, keydown, mouseover
+
+For Forms, call event.preventDefault() inside the handler to stop the page from reloading.
+
+### Getting Internet Data
+
+async function loadUser() {
+
+  try {
+
+    const res = await fetch('https://api.example.com/users/1');
+
+    if (!res.ok) throw new Error('Request failed: ' + res.status);
+
+    const data = await res.json();
+
+    console.log(data);
+
+  } catch (err) {
+
+    console.error(err);
+
+  }
+
+}
+
+loadUser();
+
+fetch returns a promise. await pauses inside an async function untilt he promise finishes. Wrap it in try/catch so errors don't break the page. 
+
+### Debugging
+
+console.log(value) - prints value;
+
+console.table(array) - shows array of objects as a table
+
+console.error() - prints in red
+
+Open DevTools (F12) -> Console. Each error names in the file and line number.
+
+In the sources tab, click a line number to set breakpoint, reload, and step through the code.
+
+debugger; in your code pauses it when DevTools is open
+
+"X is defined" usually means a typo or an undeclared variable
+
+"Cannot read properties of null" usually means querySelector found nothing: a wrong selector or the scriptran before the element exisited
+
+
+### Common Mistakes
+
+|Mistake|Fix|
+|:---:|:---:|
+|Using  =  to compare| = assigns, use === to compare|
+|Script can't find an element|Add defer to the script tag or put the script at the end of <body>|
+|Browser shows the old version| Hard refresh : Crtl+Shift+R|
+|Reassigning a const|Declare it with let instead|
+|Forgetting await|You get a promise instead of the data|
+|Wrong capitalization|JS is case-sentive: myVar and myvar are different|
+
+### Little Cheat Sheet 
+
+console.log(x)                  - prints a value
+
+const/let                       - declare a variable
+
+function f(a){} / a=>a*2        - functions
+
+arr.map/filter/find/forEach     - work with arrays
+
+document.querySelector('.cls')  - find an element
+
+el.textContent = 'hi'           - change text
+
+el.classList.add('on)           - add a CSS class
+
+el.addEventListener('click', fn)- react to an event
+
+await fetch(url)                - get data
+
+node script.js                  - run a file with Node
