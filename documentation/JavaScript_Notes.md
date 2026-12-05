@@ -11,3 +11,22 @@ A web page has three layers. The HTML creates the structure. The CSS (see CSS no
 JavaScript runs in 2 main places. In the browser, where it controls the page. In Node.js, it runs directly on your computer with no browser. 
 
 *JavaScript and Java are 2 different languages
+
+### Setup
+In your browser, you do not need to do any setup. Chrome, Firefox, Edge, and Safari run JS.
+
+Code Editors: I use VS Code :)
+
+### Opening the project folder
+
+Open the terminal (Terminal on Mac, Git Bash or PowerShell on Windows, or Terminal -> New Terminal in VSCode), and then you can move in where you keep the projects.
+
+Different Commands:
+
+pwd - where are you
+
+cd /enter/your/path - enter your path to your project folder (ex. /mnt/c/Users/krith/Dropbox/CAOS/Labs/lab11)
+
+ls - what is in the folder
+
+code . - open this folder in VSCode
