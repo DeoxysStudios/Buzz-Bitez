@@ -30,3 +30,19 @@ cd /enter/your/path - enter your path to your project folder (ex. /mnt/c/Users/k
 ls - what is in the folder
 
 code . - open this folder in VSCode
+
+### Variables and Data Types
+Ex. const city = 'Troy'; // CANNOT be reassigned (const = constant)  
+
+let count = 0; // can be reassigned  
+
+count = count + 1;  
+
+
+const greeting = 'Hello from ${city}'; // string -> Hello from Troy
+
+use const by defult and use let when the value will change. Avoid var
+
+Main tyepes: string ('text'), number (42), booleans (true, null, undefined), arrays ([1,2,3]), objects ({name: 'Kiki', age: 19})
+
+typeof value - tells us the type of value
