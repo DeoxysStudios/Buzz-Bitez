@@ -46,3 +46,71 @@ use const by defult and use let when the value will change. Avoid var
 Main tyepes: string ('text'), number (42), booleans (true, null, undefined), arrays ([1,2,3]), objects ({name: 'Kiki', age: 19})
 
 typeof value - tells us the type of value
+
+### Functions
+
+Ex.
+
+function add(a,b){
+
+    return a+b;
+
+}
+
+const multiple = (a,b) => a*b; //arrow function
+
+console.log(add(2,3)); // returns 5
+
+console.log(multiply(2,3)); // returns 6
+
+### Conditionals and Loops
+ex.
+
+if(score > 90){
+
+    console.log('A');
+
+} ekse if(score > 80){
+
+    console.log('B');
+
+} else{
+
+    console.log('...')
+
+}
+
+for(let i =0; i < 2; i++ ){
+
+    console.log(i);
+
+}
+
+for(const item of ['a','b','c']){
+
+    console.log(item);
+
+}
+
+### Arrays and Objects
+
+const nums = [1,2,3,4];
+
+nums.push(5); // add 5 to the end
+
+num.map(n => n*2); // [1,2,3,4,5] => [2,4,6,8,10]
+
+num.filter(n => n%2 === 0); // [2,4] ALSO use === for equivilant comparisons not ==
+
+nums.find(n => n>3); // 4
+
+nums.forEach(n=>console.log(n));
+
+const user = { name: 'Sam', age: 30 };
+
+console.log(user.name);            // dot access
+
+user.age = 31;                     // update a value
+
+const { name, age } = user;        // destructuring
+
