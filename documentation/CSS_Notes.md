@@ -97,7 +97,7 @@ Some properties like color and font-family, are inheritied from the parent eleme
 
 ### The Box Model
 Every element is a box made of content, then padding, then border, then margin
-
+EX. 
 ```
 * {
     box-sizing: border-box; //width includes padding and border
@@ -130,6 +130,8 @@ Colors can be written as a name (tomato), hex (#ff6347), rgb(255 99 71), or hsl 
 rgb(0 0 0 / 50%)
 
 ### Text and Fonts
+EX.
+
 ```
 body{
     font-family: system-ui, Arial, sans-serif;
@@ -152,6 +154,8 @@ To use a web font like one from Google Fonts, paste the ```<link>``` tag they gi
 display controls how an element behaves: block (full width, start a new line), inline (flows with text, ignores width and height), inline-block, and none(hides it)
 
 Flexbox lays items out in a row or a column:
+EX. 
+
 ```
 .row{
     display: flex;
@@ -163,6 +167,8 @@ Flexbox lays items out in a row or a column:
 ```
 
 Grid lays items out in rows and columns:
+EX.
+
 ```
 .grid{
     display: grid;
@@ -182,3 +188,93 @@ position sets how an element is placed:
 |sticky|Scrolls normally, then sticks at the threshold|
 
 To center something both ways, use display: flex; justify-content: center; align-items: center; on its parent
+
+### Responsive Design
+
+First makesure the viewport tag from section 3 is in your HTML. Then:
+EX. 
+
+```
+img{
+    max-width: 100%;
+    height: auto;
+}
+
+@media (max-width: 600px){
+    .grid{
+        grid-template-columns: 1fr;
+    }
+}
+```
+A media query applies its rules only when the condition is true. Many people design for phones first and add min-width queries for larger screens.
+
+### Hover effects, Transitions, and animations
+ EX.
+
+```
+.btn{
+    background: royalblue;
+    transiton: background 0.2s ease;
+}
+
+.btn:hover{
+    background: navy;
+}
+
+@keyframes fade-in{
+    from {opacity: 0;}
+    to {opacity: 1;}
+}
+
+.box{
+    animation: fade-in 0.5s ease;
+}
+```
+
+### CSS Variables
+Variables keep colors and size in one place.
+
+EX.
+```
+:root {
+    --brand: #3b82f6;
+    --space: 16px;
+}
+
+.btn{
+    background: var(--brand);
+    padding: var(--space);
+}
+```
+### Debugging with DevTools
+
+Right-click an element and choose Inspect. The Styles panel lists every rule that applies; crossed-out lines were overridden.
+
+Tick or untick a declaration, or edit a value, to test ideas live. These changes vanish on refresh, so copy good ones back into your file.
+
+Hover an element in the Elements panel to see its box model highlighted on the page.
+
+To see where boxers sit, temporarity add outline: 1px solid red;
+
+### Common Mistakes
+|Problem|What to check|
+|:---:|:---:|
+|Styles don't apply at all| The ```<link>``` path is right, and the file is saved|
+|One rule is ignored|Spelling of the class anme, and whether DevTools shows it crossed out by a more specific rule|
+|Everything after a ryle breaks|A missing ```;``` or ```}```|
+|Using a ```.``` and ```#``` background|```.``` is for classes, ```#``` is for ids|
+|```width: 100``` does nothing |Values need units, like 100px (only 0 can go without)|
+|Browser shoes the old look|Hard Refresh: Ctrl+Shift+R|
+
+### Cheat Sheet
+|Goal|CSS|
+|:---:|:---:|
+|Center text|```text-align: center;|
+|Center a block horizontally|```margin: 0 auto;``` (needs a width) |
+|Center with flexbox|```display: flex; justify-content: center; align-items: center;```|
+|Space between flex or grid items|```gap: 16px;```|
+|Rounded Corners|```border-radius: 8px;```|
+|Drop Shadow|```box-shadow: 0 2px 8px rgb( 0 0 0 / 20%);```|
+|Hide an Element|```display: none;```|
+|Responsive Images|```max-width: 100%; height: auto;```|
+|Change color on Hover|```a:hover {color: tomato;}```|
