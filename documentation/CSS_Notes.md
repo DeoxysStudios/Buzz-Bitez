@@ -7,15 +7,13 @@ CSS = Cascading Style Sheets. It controls how the HTML looks, like the fonts, sp
 A CSS rule has a selector (what you are styling) and declarations (how to style it).
 
 EX.
-
+```
 h1{
-
     color: navy;
 
     font-size: 2rem;
-
 }
-
+```
 "Cascading means that when rules conflict, the browser decides usinf order and specifity.
 
 HTML is the struture, CSS is the looks and aesthetics,and JavaScript is the behavior.
@@ -57,4 +55,9 @@ EX.
   <link rel="stylesheet" href="style.css">
 </head>
 ```
-
+### How to add CSS
+|Method|Example|When to Use it|
+|:---:|:---:|:---:|
+|External File|```<link rel="stylesheet" href="style.css">```|The default: one file styles the whole site|
+|Internal| A ```<style>``` block inside of ```<head>```|Quick tests on one page|
+|Inline|```<p style="color: red;"> ```|Very Rarely, It is hard to maintain and overrides other rules|
