@@ -1,5 +1,4 @@
 # JavaScript Notes
-### Last Updated: 12/04/2026
 ### By: Krithika Marepalli
 
 ### What is it?
@@ -32,14 +31,13 @@ ls - what is in the folder
 code . - open this folder in VSCode
 
 ### Variables and Data Types
-Ex. const city = 'Troy'; // CANNOT be reassigned (const = constant)  
-
-let count = 0; // can be reassigned  
-
+Ex. 
+```
+const city = 'Troy'; // CANNOT be reassigned (const = constant)  
+let count = 0; // can be reassigned 
 count = count + 1;  
-
-
 const greeting = 'Hello from ${city}'; // string -> Hello from Troy
+```
 
 use const by defult and use let when the value will change. Avoid var
 
@@ -50,122 +48,80 @@ typeof value - tells us the type of value
 ### Functions
 
 Ex.
-
+```
 function add(a,b){
-
     return a+b;
-
 }
-
 const multiple = (a,b) => a*b; //arrow function
-
 console.log(add(2,3)); // returns 5
-
 console.log(multiply(2,3)); // returns 6
-
+```
 ### Conditionals and Loops
 ex.
-
+```
 if(score > 90){
-
     console.log('A');
-
-} ekse if(score > 80){
-
+} else if(score > 80){
     console.log('B');
-
 } else{
-
     console.log('...')
-
 }
-
 for(let i =0; i < 2; i++ ){
-
     console.log(i);
-
 }
-
 for(const item of ['a','b','c']){
-
     console.log(item);
-
 }
-
+```
 ### Arrays and Objects
-
+```
 const nums = [1,2,3,4];
-
 nums.push(5); // add 5 to the end
-
 num.map(n => n*2); // [1,2,3,4,5] => [2,4,6,8,10]
-
 num.filter(n => n%2 === 0); // [2,4] ALSO use === for equivilant comparisons not ==
-
 nums.find(n => n>3); // 4
-
 nums.forEach(n=>console.log(n));
-
 const user = { name: 'Sam', age: 30 };
-
 console.log(user.name);            // dot access
-
 user.age = 31;                     // update a value
-
 const { name, age } = user;        // destructuring
-
+```
 
 ### Changing the Page
 The DOM is the browsers live model of your HTML. JS can read it and change it
 
 EX.
-
+```
 const title = document.querySelector('#title'); // finds the first element named title in the HTML
-
 title.textContent = 'New text'; // changes the text inside that element
-
 title.classList.add('highlight'); //adds the CSS class highlight
-
 const li = document.createElement('li'); // creates new memory
-
 li.textContent = 'New item'; // puts text into that new item
-
 document.querySelector('ul').appendChild(li); //makes it appear
-
+```
 ### Events
 EX.
-
+```
 const btn = document.querySelector('#btn');
-
 btn.addEventListener('click', () => {console.log('Clicked!'); });
-
+```
 Common Events: click, input, change, submit, keydown, mouseover
-
 For Forms, call event.preventDefault() inside the handler to stop the page from reloading.
 
 ### Getting Internet Data
-
+```
 async function loadUser() {
-
   try {
-
     const res = await fetch('https://api.example.com/users/1');
-
     if (!res.ok) throw new Error('Request failed: ' + res.status);
-
     const data = await res.json();
-
     console.log(data);
-
   } catch (err) {
-
     console.error(err);
-
   }
-
 }
-
 loadUser();
+```
 
 fetch returns a promise. await pauses inside an async function untilt he promise finishes. Wrap it in try/catch so errors don't break the page. 
 
