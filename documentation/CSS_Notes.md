@@ -106,7 +106,7 @@ Every element is a box made of content, then padding, then border, then margin
 .card{
     width = 300px;
     padding: 16px;
-    border : 1px solid #colorcode;
+    border : 1px solid #ccc;
     margin: 0 auto; // centers a block that has a set width
 }
 ```
@@ -115,3 +115,70 @@ margin: 10px 20px; means 10px top and bottom and 20px left and right
 Four values  (margin: 1px 2px 3 px 4px;) go clockwise from the top (top, right, bottom, left)
 
 Vertical margins between neighboring blocks can "collapse" into the larger ones.
+
+### Units and Colors
+
+|Unit|Meaning|
+|:---:|:---:|
+|px|Fixed pixels|
+|rem|Relative to the root font size (16px by deafault)|
+|em|Relative to the element's own font size|
+|%|Percentage of the parent|
+|vw/vh|Percentage of the viewport's width/height|
+
+Colors can be written as a name (tomato), hex (#ff6347), rgb(255 99 71), or hsl (9 100% 64%). Add transparency with a slash
+rgb(0 0 0 / 50%)
+
+### Text and Fonts
+```
+body{
+    font-family: system-ui, Arial, sans-serif;
+    font-size: 1rem;
+    line-height: 1.5;
+    color: #222;
+}
+h1 {
+    text-align: center;
+    font-weight: 700;
+}
+a { 
+    text-decoration: none;
+}
+```
+To use a web font like one from Google Fonts, paste the ```<link>``` tag they give into ```<head>```, then use the font's name in font-family.
+
+### Layout
+
+display controls how an element behaves: block (full width, start a new line), inline (flows with text, ignores width and height), inline-block, and none(hides it)
+
+Flexbox lays items out in a row or a column:
+```
+.row{
+    display: flex;
+    gap: 16px;
+    justify-content: space-between; // along the main text axis
+    align-items: center; // across it
+    flex-wrap: wrap;
+}
+```
+
+Grid lays items out in rows and columns:
+```
+.grid{
+    display: grid;
+    grid-template-columns: repeat(1, 1fr);
+    gap: 16px;
+}
+```
+
+position sets how an element is placed:
+
+|Value|Behavior|
+|:---:|:---:|
+|static|The default, normal flow|
+|relative|Offsets from its normal spot, and anchors absolute children|
+|absolute|Placed Relative to the nearest position ancestor|
+|fixed|Stays in the same spot on screen while scrolling|
+|sticky|Scrolls normally, then sticks at the threshold|
+
+To center something both ways, use display: flex; justify-content: center; align-items: center; on its parent
