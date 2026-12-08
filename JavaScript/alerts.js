@@ -1,10 +1,8 @@
 // SERVER_BASE_URL comes from allergens.js
+
 const SERVER_EVENTS_URL = SERVER_BASE_URL + "/events";
-
 const alertsList = document.getElementById("alerts-list");
-
 const discoverAlertsList = document.getElementById("discover-alerts-list");
-
 const allergenFilterContainer = document.getElementById("alert-allergen-filter");
 const allergenHiddenNote = document.getElementById("allergen-hidden-note");
 
@@ -55,9 +53,9 @@ function getEventIcon(event) {
 
 // Function to format the event's start and end times
 function formatEventTime(startTime, endTime) {
+
     const start = new Date(startTime);
     const end = new Date(endTime);
-
     const today = new Date();
 
     const sameDay =
@@ -174,9 +172,6 @@ async function renderAlerts() {
         event => !eventHasAnyAllergen(event, pageAllergens)
     );
 
-    allEvents = events;
-    await renderAlerts();
-
     updateHiddenNote(allEvents.length - safeForUser.length);
     displayEvents(visibleEvents, alertsList);
 
@@ -244,7 +239,9 @@ if (allergenFilterContainer) {
         }
     });
 
-    await renderAllergenFilter();
+    // No top-level await: this is a classic script, where await outside an
+    // async function is a SyntaxError that stops the whole file.
+    renderAllergenFilter();
 }
 
 async function loadEvents() {
