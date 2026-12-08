@@ -1,4 +1,4 @@
-const SERVER_BASE_URL = "http://127.0.0.1:8000"; // TODO: Replace this url when we have an actual server
+// SERVER_BASE_URL comes from allergens.js
 const SERVER_EVENTS_URL = SERVER_BASE_URL + "/events";
 
 const alertsList = document.getElementById("alerts-list");

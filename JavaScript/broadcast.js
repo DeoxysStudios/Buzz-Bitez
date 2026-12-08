@@ -1,4 +1,4 @@
-const SERVER_BASE_URL = "http://127.0.0.1:8000"; // TODO: Replace this url when we have an actual server
+// SERVER_BASE_URL and getUser come from allergens.js
 const SERVER_EVENTS_URL = SERVER_BASE_URL + "/events";
 
 // Get references to the form and its input fields
@@ -11,7 +11,7 @@ const foodPhotoInput = document.getElementById("food-photo");
 const allergenOptions = document.getElementById("allergen-options");
 
 
-// Set the minimum date and time for the start and end time inputs to the current date and time
+// Sets the minimum date and time for the start and end time inputs to the current date and time
 function setMinimumDateTime() {
     const now = new Date();
 
@@ -28,13 +28,7 @@ function setMinimumDateTime() {
     endTimeInput.min = currentDateTime;
 }
 
-// Get the logged in user
-const getUser = () => {
-    try { return JSON.parse(localStorage.getItem("bb-user") || sessionStorage.getItem("bb-user")); }
-    catch { return null; }
-};
-
-// Call the function to set the minimum date and time when the page loads
+// Calls the function to set the minimum date and time when the page loads
 setMinimumDateTime();
 
 function renderAllergenOptions() {
