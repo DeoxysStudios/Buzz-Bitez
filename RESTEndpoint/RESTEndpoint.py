@@ -5,11 +5,12 @@ import os
 from starlette.middleware.sessions import SessionMiddleware
 from fastapi import Depends, FastAPI, HTTPException, Response, Request
 from pwdlib import PasswordHash
-from pydantic import AwareDatetime, BaseModel, EmailStr, Field, field_validator
+from pydantic import AwareDatetime, BaseModel, EmailStr, Field, field_validator, model_validator
 from sqlalchemy.orm import Session
 from fastapi.middleware.cors import CORSMiddleware
 
 import crud
+import tags as known_tags
 from db import get_db
 
 app = FastAPI()
@@ -116,7 +117,7 @@ class EventUpdate(BaseModel):
         "image": "",
         "enable_message_board": False,
         "allow_direct_messages": True,
-        "food_type": "Meal",
+        "food_type": "meal",
         "servings": 3
     }]}}
 
@@ -131,9 +132,29 @@ class EventUpdate(BaseModel):
     @field_validator("tags")
     @classmethod
     def tag_length(cls, tags: list[str]) -> list[str]:
+        tags = known_tags.normalize_event_tags(tags)
         if any(not 1 <= len(t) <= 50 for t in tags):
             raise ValueError("tags must be 1-50 characters")
         return tags
+
+    @field_validator("food_type")
+    @classmethod
+    def known_food_type(cls, food_type: str | None) -> str | None:
+        return known_tags.normalize_food_type(food_type)
+
+    @model_validator(mode="after")
+    def food_type_not_in_tags(self):
+        # The food type lives in food_type only. Older clients also put it in
+        # tags (e.g. "HOT FOOD"), so move it over instead of storing it twice.
+        rest = []
+        for tag in self.tags:
+            found = known_tags.food_type_id(tag)
+            if found is None:
+                rest.append(tag)
+            elif self.food_type is None:
+                self.food_type = found
+        self.tags = rest
+        return self
 
 
 class EventIn(EventUpdate):
@@ -147,11 +168,11 @@ class EventIn(EventUpdate):
         "location": "Student Union",
         "times": [["2026-10-10T12:00:00-04:00", "2026-10-10T14:00:00-04:00"]],
         "description": "Free pizza in the lobby.",
-        "tags": ["pizza", "vegetarian"],
+        "tags": ["pizza", "diet:vegetarian", "allergen:gluten"],
         "image": "",
         "enable_message_board": False,
         "allow_direct_messages": True,
-        "food_type": "Meal",
+        "food_type": "meal",
         "servings": 3
     }]}}
 
@@ -178,12 +199,12 @@ class EventOut(BaseModel):
         "location": "Student Union",
         "times": [["2026-10-10T12:00:00-04:00", "2026-10-10T14:00:00-04:00"]],
         "description": "Free pizza in the lobby.",
-        "tags": ["pizza", "vegetarian"],
+        "tags": ["pizza", "diet:vegetarian", "allergen:gluten"],
         "likes": [],
         "image": "",
         "enable_message_board": False,
         "allow_direct_messages": True,
-        "food_type": "Meal",
+        "food_type": "meal",
         "servings": 3
     }]}}
 
@@ -370,5 +391,3 @@ def get_current_user(request: Request, db: DB):
 def logout(request: Request):
     request.session.clear()
     return Response(status_code=204)
-
-
