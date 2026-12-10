@@ -9,46 +9,44 @@ const allergenHiddenNote = document.getElementById("allergen-hidden-note");
 let allEvents = [];
 const pageHiddenAllergens = new Set();
 
-// Function to determine the CSS class based on the event's first tag
+// Card colour comes from the food type (see FOOD_TYPES in tags.js)
 function getEventTypeClass(event) {
-    const firstTag = event.tags[0];
-
-    if (firstTag === "HOT FOOD") {
-        return "hot-food";
-    }
-
-    if (firstTag === "SNACKS") {
-        return "snacks";
-    }
-
-    if (firstTag === "DESSERT") {
-        return "dessert";
-    }
-
-    return "hot-food";
+    const foodType = getEventFoodType(event);
+    return foodType ? foodType.cssClass : "hot-food";
 }
 
-// Function to determine the icon based on the event's first tag
+// Card icon comes from the food type
 function getEventIcon(event) {
-    const firstTag = event.tags[0];
+    const foodType = getEventFoodType(event);
+    return foodType ? foodType.icon : "🍽️";
+}
 
-    if (firstTag === "HOT FOOD") {
-        return "🍕";
+// Readable labels for the category line: food type, dietary, other tags.
+// Allergens get their own badges below.
+function getCategoryLabels(event) {
+    const foodType = getEventFoodType(event);
+    return [
+        ...(foodType ? [foodType.label] : []),
+        ...getEventDietary(event).map(getDietaryLabel),
+        ...getEventOtherTags(event),
+    ];
+}
+
+function renderAllergenBadges(event) {
+    const allergens = getEventAllergens(event);
+
+    if (allergens.length === 0) {
+        return `<div class="alert-allergens is-empty">No allergens listed</div>`;
     }
 
-    if (firstTag === "SNACKS") {
-        return "🥯";
-    }
-
-    if (firstTag === "DESSERT") {
-        return "🧁";
-    }
-
-    if (firstTag === "DRINKS") {
-        return "🥤";
-    }
-
-    return "🍽️";
+    return `
+        <div class="alert-allergens">
+            <span class="alert-allergens-label">Contains:</span>
+            ${allergens.map(id =>
+                `<span class="allergen-badge">${escapeHtml(getAllergenLabel(id))}</span>`
+            ).join("")}
+        </div>
+    `;
 }
 
 // Function to format the event's start and end times
@@ -295,8 +293,8 @@ function displayEvents(events, container) {
                 ${
                     event.image
                         ? `<img
-                            src="${event.image}"
-                            alt="${event.name}"
+                            src="${escapeHtml(event.image)}"
+                            alt="${escapeHtml(event.name)}"
                             class="alert-food-photo"
                         >`
                         : `
@@ -311,26 +309,28 @@ function displayEvents(events, container) {
 
                 <div class="alert-top-row">
                     <p class="alert-category">
-                        ${event.tags.join(" • ")}
+                        ${getCategoryLabels(event).map(escapeHtml).join(" • ")}
                     </p>
                 </div>
 
                 <h2>
-                    ${event.name}
+                    ${escapeHtml(event.name)}
                 </h2>
 
                 <p class="alert-host">
-                    by ${event.reporter}
+                    by ${escapeHtml(event.reporter)}
                 </p>
 
                 <p class="alert-description">
-                    ${event.description}
+                    ${escapeHtml(event.description)}
                 </p>
 
+                ${renderAllergenBadges(event)}
+
                 <div class="alert-meta">
-                    <span>📍 ${event.location}</span>
+                    <span>📍 ${escapeHtml(event.location)}</span>
                     <span>🕒 ${formattedTime}</span>
-                    <span>👥 Feeds about ${event.servings}</span>
+                    <span>👥 Feeds about ${escapeHtml(event.servings)}</span>
                 </div>
 
                 <div class="alert-card-footer">
