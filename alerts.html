@@ -66,12 +66,12 @@
             <div>
                 <h1>Free Bitez</h1>
                 <p class="alerts-subtitle">
-                    See what's available now and save your spot before it's gone.
+                    See what's available now and mark if you're possibly coming
                 </p>
             </div>
 
-            <div class="active-alerts">
-                ... active alerts <!-- placeholder -->
+            <div class="active-alerts" id="active-alerts">
+                ... active alerts
             </div>
         </div>
     </section>
@@ -80,17 +80,32 @@
     <section class="alerts-toolbar">
 
         <input
-            type="text"
-            placeholder="Search alerts or locations..."
+            type="search"
+            id="alerts-search"
+            placeholder="Search alerts, locations or tags..."
             class="alerts-search"
+            aria-label="Search alerts"
         >
 
-        <div class="filter-buttons">
-            <button class="filter-btn active">All food</button>
-            <button class="filter-btn">Hot food</button>
-            <button class="filter-btn">Snacks</button>
-            <button class="filter-btn">Dessert</button>
+        <div class="filter-buttons" id="food-type-filter" role="group" aria-label="Food type">
+            <button type="button" class="filter-btn active" data-food-type="" aria-pressed="true">All food</button>
+            <button type="button" class="filter-btn" data-food-type="meal" aria-pressed="false">Meals</button>
+            <button type="button" class="filter-btn" data-food-type="snacks" aria-pressed="false">Snacks</button>
+            <button type="button" class="filter-btn" data-food-type="dessert" aria-pressed="false">Dessert</button>
+            <button type="button" class="filter-btn" data-food-type="drinks" aria-pressed="false">Drinks</button>
         </div>
+
+        <select class="filter-btn" id="alerts-sort" aria-label="Sort alerts">
+            <option value="soon">Happening soon</option>
+            <option value="newest">Newest</option>
+            <option value="popular">Most popular</option>
+            <option value="servings">Most servings</option>
+        </select>
+
+        <label class="allergen-chip">
+            <input type="checkbox" id="include-ended">
+            <span>Show ended</span>
+        </label>
 
     </section>
 

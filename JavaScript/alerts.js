@@ -6,8 +6,24 @@ const discoverAlertsList = document.getElementById("discover-alerts-list");
 const allergenFilterContainer = document.getElementById("alert-allergen-filter");
 const allergenHiddenNote = document.getElementById("allergen-hidden-note");
 
+const searchInput = document.getElementById("alerts-search");
+const foodTypeFilter = document.getElementById("food-type-filter");
+const sortSelect = document.getElementById("alerts-sort");
+const includeEndedInput = document.getElementById("include-ended");
+const activeAlertsCount = document.getElementById("active-alerts");
+
 let allEvents = [];
 const pageHiddenAllergens = new Set();
+
+// Sorting and filtering happen on the server (GET /events query params).
+// Allergens are hidden here in the browser because they depend on the
+// user's settings.
+const eventQuery = {
+    sort: "soon",
+    foodType: "",
+    search: "",
+    includePast: false,
+};
 
 // Card colour comes from the food type (see FOOD_TYPES in tags.js)
 function getEventTypeClass(event) {
@@ -93,12 +109,20 @@ function formatEventTime(startTime, endTime) {
     })}, ${endTimeLabel}`;
 }
 
+function getLastEnd(event) {
+    return new Date(Math.max(...event.times.map(window => new Date(window[1]))));
+}
+
 // Function to determine the status label based on the event's start time
 function getStatusLabel(event) {
 
     const start = new Date(event.times[0][0]);
     const end = new Date(event.times[0][1]);
     const now = new Date();
+
+    if (now > getLastEnd(event)) {
+        return "Ended";
+    }
 
     // Event is currently active
     if (now >= start && now <= end) {
@@ -237,21 +261,49 @@ if (allergenFilterContainer) {
         }
     });
 
-    // No top-level await: this is a classic script, where await outside an
+    // No top-level await, classic script, where await outside an
     // async function is a SyntaxError that stops the whole file.
     renderAllergenFilter();
 }
 
+function buildEventsUrl() {
+    const params = new URLSearchParams({ sort: eventQuery.sort });
+
+    if (eventQuery.foodType) params.set("food_type", eventQuery.foodType);
+    if (eventQuery.search) params.set("q", eventQuery.search);
+    if (eventQuery.includePast) params.set("include_past", "true");
+
+    return `${SERVER_EVENTS_URL}?${params}`;
+}
+
+function updateActiveCount() {
+    if (!activeAlertsCount) return;
+
+    const now = new Date();
+    const active = allEvents.filter(event => getLastEnd(event) >= now).length;
+    activeAlertsCount.textContent =
+        `${active} active ${active === 1 ? "alert" : "alerts"}`;
+}
+
+// Only the newest request may update the page, so a slow response for an
+// old search can't overwrite a newer one
+let latestLoad = 0;
+
 async function loadEvents() {
+    const thisLoad = ++latestLoad;
+
     try {
-        const response = await fetch(SERVER_EVENTS_URL);
+        const response = await fetch(buildEventsUrl());
 
         if (!response.ok) {
             throw new Error("Failed to load events");
         }
 
         // Get events from the backend
-        allEvents = await response.json();
+        const events = await response.json();
+        if (thisLoad !== latestLoad) return;
+        allEvents = events;
+        updateActiveCount();
 
         // Display events on the Alerts page
         if (alertsList) {
@@ -266,6 +318,50 @@ async function loadEvents() {
     } catch (error) {
         console.error("Error loading events:", error);
     }
+}
+
+// Toolbar: food type buttons, search, sort, and "Show ended"
+if (foodTypeFilter) {
+    foodTypeFilter.addEventListener("click", event => {
+        const button = event.target.closest("[data-food-type]");
+        if (!button) return;
+
+        foodTypeFilter.querySelectorAll("[data-food-type]").forEach(other => {
+            const isActive = other === button;
+            other.classList.toggle("active", isActive);
+            other.setAttribute("aria-pressed", String(isActive));
+        });
+
+        eventQuery.foodType = button.dataset.foodType;
+        loadEvents();
+    });
+}
+
+if (searchInput) {
+    let searchTimer;
+
+    searchInput.addEventListener("input", () => {
+        clearTimeout(searchTimer);
+        searchTimer = setTimeout(() => {
+            eventQuery.search = searchInput.value.trim();
+            loadEvents();
+        }, 250);
+    });
+}
+
+if (sortSelect) {
+    sortSelect.value = eventQuery.sort;
+    sortSelect.addEventListener("change", () => {
+        eventQuery.sort = sortSelect.value;
+        loadEvents();
+    });
+}
+
+if (includeEndedInput) {
+    includeEndedInput.addEventListener("change", () => {
+        eventQuery.includePast = includeEndedInput.checked;
+        loadEvents();
+    });
 }
 
 function displayEvents(events, container) {

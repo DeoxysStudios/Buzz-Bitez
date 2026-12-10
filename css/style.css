@@ -318,12 +318,14 @@ main {
     padding: 12px;
 
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 15px;
 }
 
 .alerts-search {
     flex: 1;
+    min-width: 220px;
 
     border: none;
     outline: none;
@@ -335,6 +337,7 @@ main {
 
 .filter-buttons {
     display: flex;
+    flex-wrap: wrap;
     gap: 8px;
 }
 
