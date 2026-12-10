@@ -1,9 +1,10 @@
 import uuid
+from enum import Enum
 from typing import Annotated
 import os
 
 from starlette.middleware.sessions import SessionMiddleware
-from fastapi import Depends, FastAPI, HTTPException, Response, Request
+from fastapi import Depends, FastAPI, HTTPException, Query, Response, Request
 from pwdlib import PasswordHash
 from pydantic import AwareDatetime, BaseModel, EmailStr, Field, field_validator, model_validator
 from sqlalchemy.orm import Session
@@ -263,9 +264,38 @@ def delete_user(username: str, password: str, db: DB):
 
 # ---------- events ----------
 
+class EventSort(str, Enum):
+    newest = "newest"      # posted most recently
+    soon = "soon"          # happening now, then starting soonest
+    popular = "popular"    # most likes
+    servings = "servings"  # most food
+
+
 @app.get("/events", response_model=list[EventOut])
-def list_events(db: DB):
-    return crud.list_events(db)
+def list_events(
+    db: DB,
+    sort: EventSort = EventSort.newest,
+    food_type: Annotated[str | None, Query(description="meal, snacks, dessert, or drinks")] = None,
+    tag: Annotated[list[str], Query(description="Only events with every one of these tags. Repeat for more.")] = [],
+    exclude_tag: Annotated[list[str], Query(description="Hide events with any of these tags. Repeat for more.")] = [],
+    q: Annotated[str | None, Query(max_length=200, description="Search name, location, description, and tags")] = None,
+    include_past: Annotated[bool, Query(description="Also list events that have ended")] = False,
+):
+    try:
+        food_type = known_tags.normalize_food_type(food_type)
+        tag = [known_tags.normalize_tag(t) for t in tag if t.strip()]
+        exclude_tag = [known_tags.normalize_tag(t) for t in exclude_tag if t.strip()]
+    except ValueError as e:
+        raise HTTPException(422, str(e))
+    return crud.list_events(
+        db,
+        sort=sort.value,
+        food_type=food_type,
+        tags=tag,
+        exclude_tags=exclude_tag,
+        q=q,
+        include_past=include_past,
+    )
 
 
 @app.get("/events/{event_id}", response_model=EventOut, responses=NOT_FOUND)

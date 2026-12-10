@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import select
+from sqlalchemy import func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
 
@@ -148,8 +148,86 @@ def delete_user(db: Session, username: str) -> bool:
 
 # events
 
-def list_events(db: Session) -> list[dict]:
-    stmt = select(Event).options(*_WITH_EVENT_CHILDREN).order_by(Event.created_at.desc())
+EVENT_SORTS = ("newest", "soon", "popular", "servings")
+
+
+def _escape_like(text: str) -> str:
+    # So a search for "50%" matches the text "50%", not "50 anything".
+    return text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+
+
+def list_events(
+    db: Session,
+    sort: str = "newest",
+    food_type: str | None = None,
+    tags: list[str] = (),
+    exclude_tags: list[str] = (),
+    q: str | None = None,
+    include_past: bool = False,
+) -> list[dict]:
+    """List events, filtered and sorted.
+
+    sort:          newest (posted most recently), soon (happening now or
+                   starting soonest), popular (most likes), servings (most food)
+    food_type:     only this food type
+    tags:          only events that have every one of these tags
+    exclude_tags:  hide events that have any of these tags
+    q:             text found in the name, location, description, or a tag
+    include_past:  also return events whose every time window has ended
+    """
+    now = func.now()
+    stmt = select(Event).options(*_WITH_EVENT_CHILDREN)
+
+    if not include_past:
+        stmt = stmt.where(
+            select(EventTime.id)
+            .where(EventTime.event_id == Event.id, EventTime.ends_at > now)
+            .exists()
+        )
+    if food_type:
+        stmt = stmt.where(Event.food_type == food_type)
+    for tag in dict.fromkeys(tags):
+        stmt = stmt.where(
+            select(EventTag.tag).where(EventTag.event_id == Event.id, EventTag.tag == tag).exists()
+        )
+    if exclude_tags:
+        stmt = stmt.where(
+            ~select(EventTag.tag)
+            .where(EventTag.event_id == Event.id, EventTag.tag.in_(list(exclude_tags)))
+            .exists()
+        )
+    if q and q.strip():
+        pattern = f"%{_escape_like(q.strip())}%"
+        stmt = stmt.where(or_(
+            Event.name.ilike(pattern, escape="\\"),
+            Event.location.ilike(pattern, escape="\\"),
+            Event.description.ilike(pattern, escape="\\"),
+            select(EventTag.tag)
+            .where(EventTag.event_id == Event.id, EventTag.tag.ilike(pattern, escape="\\"))
+            .exists(),
+        ))
+
+    if sort == "soon":
+        # Start of the earliest window that hasn't ended yet. Events already
+        # under way have a start in the past, so they come first.
+        next_start = (
+            select(func.min(EventTime.starts_at))
+            .where(EventTime.event_id == Event.id, EventTime.ends_at > now)
+            .scalar_subquery()
+        )
+        stmt = stmt.order_by(next_start.asc().nulls_last())
+    elif sort == "popular":
+        like_count = (
+            select(func.count()).select_from(Like)
+            .where(Like.event_id == Event.id)
+            .scalar_subquery()
+        )
+        stmt = stmt.order_by(like_count.desc())
+    elif sort == "servings":
+        stmt = stmt.order_by(Event.servings.desc())
+    # Newest first breaks ties for every sort (and is the whole order for "newest").
+    stmt = stmt.order_by(Event.created_at.desc(), Event.id)
+
     return [_event_to_dict(e) for e in db.scalars(stmt)]
 
 
