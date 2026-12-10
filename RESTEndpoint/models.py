@@ -21,6 +21,10 @@ class User(Base):
     allergens: Mapped[list["UserAllergen"]] = relationship(
         cascade="all, delete-orphan", passive_deletes=True
     )
+    # Food type and dietary preferences chosen in Settings
+    tags: Mapped[list["UserTag"]] = relationship(
+        cascade="all, delete-orphan", passive_deletes=True
+    )
 
 
 class Event(Base):
@@ -90,3 +94,12 @@ class UserAllergen(Base):
     )
     
     allergen: Mapped[str] = mapped_column(String(50), primary_key=True)
+
+
+class UserTag(Base):
+    __tablename__ = "user_tags"
+
+    username: Mapped[str] = mapped_column(
+        ForeignKey("users.username", ondelete="CASCADE"), primary_key=True
+    )
+    tag: Mapped[str] = mapped_column(String(50), primary_key=True)

@@ -5,7 +5,7 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
 
-from models import Event, EventTag, EventTime, Like, User, UserAllergen
+from models import Event, EventTag, EventTime, Like, User, UserAllergen, UserTag
 
 
 class UsernameTaken(Exception):
@@ -36,6 +36,7 @@ _WITH_EVENT_CHILDREN = (
 
 _WITH_USER_CHILDREN = (
     selectinload(User.allergens),
+    selectinload(User.tags),
 )
 
 
@@ -64,7 +65,8 @@ def _user_to_dict(user: User) -> dict:
         "email": user.email,
         "full_name": user.full_name,
         "banned_until": user.banned_until.isoformat() if user.banned_until else None,
-        "allergens": [a.allergen for a in user.allergens] if user.allergens else []
+        "allergens": [a.allergen for a in user.allergens] if user.allergens else [],
+        "tags": sorted(t.tag for t in user.tags),
     }
 
 
@@ -123,6 +125,22 @@ def update_user(db: Session, username: str, data: dict) -> dict | None:
     return _user_to_dict(user)
 
 
+def get_user_tags(db: Session, username: str) -> list[str] | None:
+    # The user's saved preference tags
+    user = db.get(User, username, options=_WITH_USER_CHILDREN)
+    return sorted(t.tag for t in user.tags) if user else None
+
+
+def set_user_tags(db: Session, username: str, tags: list[str]) -> list[str] | None:
+    # Replace the user's preference tags
+    user = db.get(User, username, options=_WITH_USER_CHILDREN)
+    if user is None:
+        return None
+    user.tags = [UserTag(tag=t) for t in dict.fromkeys(tags)]
+    db.commit()
+    return sorted(t.tag for t in user.tags)
+
+
 def get_password_hash(db: Session, username: str) -> str | None:
     user = db.get(User, username)
     if user != None:
@@ -131,7 +149,7 @@ def get_password_hash(db: Session, username: str) -> str | None:
 
 def delete_user(db: Session, username: str) -> bool:
     # True if deleted, False if no such user.
-    # Raises UserHasEvents if they reported events (the foreign key blocks it).
+    # Raises UserHasEvents if they reported events
     # Their likes are removed automatically by ON DELETE CASCADE.
     user = db.get(User, username)
     if user is None:

@@ -8,6 +8,9 @@ fixed ids so the frontend can filter and sort on them
     dietary     "diet:<id>",      e.g. "diet:vegan"
     allergens   "allergen:<id>",  e.g. "allergen:gluten"
 
+A user's Settings preferences (GET/PUT /me/tags) use the same ids, with
+food types written as "food:<id>", e.g. ["food:meal", "diet:halal"].
+
 Keep these lists in step with JavaScript/tags.js and JavaScript/allergens.js.
 """
 
@@ -87,3 +90,44 @@ def normalize_event_tags(tags: list[str]) -> list[str]:
     """Normalizes every tag, drops blanks, and removes duplicates (keeps order)"""
     cleaned = (normalize_tag(t) for t in tags if t.strip())
     return list(dict.fromkeys(cleaned))
+
+def preference_tags() -> list[str]:
+   """Every tag a user can save as a preference in Settings."""
+    return [FOOD_PREFIX + f for f in FOOD_TYPES] + [DIET_PREFIX + d for d in DIETARY]
+
+def normalize_preference_tag(tag: str) -> str:
+    """Map a Settings preference to its tag: "Vegan" -> "diet:vegan",
+    "HOT FOOD" or "food:meal" -> "food:meal". Raises ValueError otherwise.
+    """
+    key = " ".join(tag.split()).lower()
+    if key.startswith(FOOD_PREFIX):
+        key = key[len(FOOD_PREFIX):]
+    food = food_type_id(key)
+    if food is not None:
+        return FOOD_PREFIX + food
+    if key.startswith(DIET_PREFIX):
+        key = key[len(DIET_PREFIX):]
+    if key in DIETARY:
+        return DIET_PREFIX + key
+    raise ValueError(f"unknown preference tag {tag!r}; use one of: {', '.join(preference_tags())}")
+
+
+def vocabulary() -> dict:
+    """The known tags with display labels, for GET /tags."""
+    def group(prefix: str, items: dict) -> list[dict]:
+        return [{"tag": prefix + key, "id": key, "label": label} for key, label in items.items()]
+
+    return {
+        "food_types": group(FOOD_PREFIX, FOOD_TYPES),
+        "dietary": group(DIET_PREFIX, DIETARY),
+        "allergens": group(ALLERGEN_PREFIX, ALLERGENS),
+    }
+
+
+
+
+
+
+
+
+

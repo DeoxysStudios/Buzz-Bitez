@@ -76,6 +76,7 @@ class UserOut(BaseModel):
     full_name: str
     banned_until: str | None = None
     allergens: list[str]
+    tags: list[str] = []  # Settings preferences, see /me/tags
 
 class UserUpdate(BaseModel):
     email: EmailStr | None = None
@@ -358,6 +359,74 @@ def add_like(event_id: uuid.UUID, like: LikeIn, db: DB):
 def remove_like(event_id: uuid.UUID, username: str, db: DB):
     crud.remove_like(db, event_id, username)
     return Response(status_code=204)
+
+
+# ---------- tags ----------
+# GET /tags lists the known tags. A logged-in user's Settings preferences
+# (food types and dietary restrictions) are at /me/tags, so a user can
+# only read and change their own.
+
+class TagOption(BaseModel):
+    tag: str     # what to store or filter on, e.g. "diet:vegan"
+    id: str      # the bare id, e.g. "vegan" (also the events.food_type value for food types)
+    label: str   # for display, e.g. "Vegan"
+
+
+class TagVocabulary(BaseModel):
+    food_types: list[TagOption]
+    dietary: list[TagOption]
+    allergens: list[TagOption]
+
+
+class UserTagsIn(BaseModel):
+    tags: list[str] = Field(default=[], max_length=20)
+
+    model_config = {"json_schema_extra": {"examples": [{"tags": ["food:meal", "food:dessert", "diet:vegetarian"]}]}}
+
+    @field_validator("tags")
+    @classmethod
+    def known_preferences(cls, tags: list[str]) -> list[str]:
+        return list(dict.fromkeys(known_tags.normalize_preference_tag(t) for t in tags))
+
+
+class UserTagsOut(BaseModel):
+    username: str
+    tags: list[str]
+
+
+UNAUTHORIZED = {401: {"model": ErrorOut, "description": "Not logged in"}}
+
+
+def session_username(request: Request) -> str:
+    username = request.session.get("username")
+    if not username:
+        raise HTTPException(401, "Not logged in.")
+    return username
+
+
+@app.get("/tags", response_model=TagVocabulary)
+def list_tags():
+    return known_tags.vocabulary()
+
+
+@app.get("/me/tags", response_model=UserTagsOut, responses=UNAUTHORIZED)
+def get_my_tags(request: Request, db: DB):
+    username = session_username(request)
+    tags = crud.get_user_tags(db, username)
+    if tags is None:
+        request.session.clear()
+        raise HTTPException(401, "Session expired or invalid.")
+    return {"username": username, "tags": tags}
+
+
+@app.put("/me/tags", response_model=UserTagsOut, responses=UNAUTHORIZED)
+def set_my_tags(body: UserTagsIn, request: Request, db: DB):
+    username = session_username(request)
+    tags = crud.set_user_tags(db, username, body.tags)
+    if tags is None:
+        request.session.clear()
+        raise HTTPException(401, "Session expired or invalid.")
+    return {"username": username, "tags": tags}
 
 
 # ---------- login / sessions ----------
