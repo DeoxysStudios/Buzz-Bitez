@@ -146,6 +146,50 @@ document.addEventListener("DOMContentLoaded", async () => {
         });
     }
 
-    // Show the correct section when the page loads
+    // Food type and dietary preferences, saved  w/PUT /me/tags
+    const foodTypeOptions = document.getElementById("user-food-type-options");
+    const foodTypeSaveStatus = document.getElementById("food-type-save-status");
+    const dietaryOptions = document.getElementById("user-dietary-options");
+    const dietarySaveStatus = document.getElementById("dietary-save-status");
+
+    if (foodTypeOptions && dietaryOptions) {
+        const savedTags = await loadUserTagPrefs();
+
+        // Same chip markup as allergens above
+        const renderChips = (items, toTag) => items.map(item => `
+            <label class="allergen-chip">
+                <input
+                    type="checkbox"
+                    value="${toTag(item.id)}"
+                    ${savedTags.includes(toTag(item.id)) ? "checked" : ""}
+                >
+                <span>${item.label}</span>
+            </label>
+        `).join("");
+
+        foodTypeOptions.innerHTML = renderChips(FOOD_TYPES, foodTypeToTag);
+        dietaryOptions.innerHTML = renderChips(DIETARY, dietToTag);
+
+        const savePreferences = async statusElement => {
+            const selected = Array.from(
+                document.querySelectorAll(
+                    "#user-food-type-options input:checked, #user-dietary-options input:checked"
+                )
+            ).map(input => input.value);
+
+            const saved = currentUser && await saveUserTagPrefs(selected);
+
+            if (statusElement) {
+                statusElement.textContent = saved
+                    ? "Saved."
+                    : "Could not save. Please log in and try again.";
+            }
+        };
+
+        foodTypeOptions.addEventListener("change", () => savePreferences(foodTypeSaveStatus));
+        dietaryOptions.addEventListener("change", () => savePreferences(dietarySaveStatus));
+    }
+
+    // Show correct section when the page loads
     showSection(window.location.hash.replace("#", ""));
 });

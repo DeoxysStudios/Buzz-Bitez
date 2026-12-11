@@ -30,6 +30,11 @@ const DIETARY = [
 ];
 
 const DIET_TAG_PREFIX = "diet:";
+const FOOD_TAG_PREFIX = "food:";
+
+// logged-in user's Settings preferences (food:<id> and diet:<id>).
+// Uses session cookie, so user must be logged in
+const SERVER_MY_TAGS_URL = SERVER_BASE_URL + "/me/tags";
 
 function findFoodType(value) {
     if (!value) return null;
@@ -83,4 +88,44 @@ function escapeHtml(value) {
         .replace(/>/g, "&gt;")
         .replace(/"/g, "&quot;")
         .replace(/'/g, "&#39;");
+}
+
+function foodTypeToTag(id) {
+    return FOOD_TAG_PREFIX + id;
+}
+
+// Returns the saved preference tags, or [] when logged out or offline.
+async function loadUserTagPrefs() {
+    try {
+        const response = await fetch(SERVER_MY_TAGS_URL, { credentials: "include" });
+        if (!response.ok) return [];
+        const data = await response.json();
+        return Array.isArray(data.tags) ? data.tags : [];
+    } catch {
+        return [];
+    }
+}
+
+// Replaces the saved preference tags. Returns true if the server saved them.
+async function saveUserTagPrefs(tags) {
+    try {
+        const response = await fetch(SERVER_MY_TAGS_URL, {
+            method: "PUT",
+            credentials: "include",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify({ tags })
+        });
+        return response.ok;
+    } catch {
+        return false;
+    }
+}
+
+// The dietary ids from a list of preference tags, e.g. ["vegan"].
+function getDietaryPrefs(tags) {
+    return tags
+        .filter(tag => tag.startsWith(DIET_TAG_PREFIX))
+        .map(tag => tag.slice(DIET_TAG_PREFIX.length));
 }
