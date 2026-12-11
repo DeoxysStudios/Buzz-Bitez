@@ -1,63 +1,82 @@
-const SERVER_BASE_URL = "http://127.0.0.1:8000"; // TODO: Replace this url when we have an actual server
+// SERVER_BASE_URL comes from allergens.js
+
 const SERVER_EVENTS_URL = SERVER_BASE_URL + "/events";
-
 const alertsList = document.getElementById("alerts-list");
-
 const discoverAlertsList = document.getElementById("discover-alerts-list");
-
 const allergenFilterContainer = document.getElementById("alert-allergen-filter");
 const allergenHiddenNote = document.getElementById("allergen-hidden-note");
+
+const searchInput = document.getElementById("alerts-search");
+const foodTypeFilter = document.getElementById("food-type-filter");
+const sortSelect = document.getElementById("alerts-sort");
+const includeEndedInput = document.getElementById("include-ended");
+const activeAlertsCount = document.getElementById("active-alerts");
+
+const dietaryFilterContainer = document.getElementById("alert-dietary-filter");
+const dietaryHiddenNote = document.getElementById("dietary-hidden-note");
 
 let allEvents = [];
 const pageHiddenAllergens = new Set();
 
-// Function to determine the CSS class based on the event's first tag
+// Dietary restrictions from Settings (locked on) plus any picked on this page
+let userDietaryPrefs = [];
+const pageRequiredDietary = new Set();
+
+// Sorting and filtering happen on the server (GET /events query params).
+// Allergens and dietary restrictions are applied here in the browser
+// because they depend on user settings
+const eventQuery = {
+    sort: "soon",
+    foodType: "",
+    search: "",
+    includePast: false,
+};
+
+// Card colour comes from the food type (see FOOD_TYPES in tags.js)
 function getEventTypeClass(event) {
-    const firstTag = event.tags[0];
-
-    if (firstTag === "HOT FOOD") {
-        return "hot-food";
-    }
-
-    if (firstTag === "SNACKS") {
-        return "snacks";
-    }
-
-    if (firstTag === "DESSERT") {
-        return "dessert";
-    }
-
-    return "hot-food";
+    const foodType = getEventFoodType(event);
+    return foodType ? foodType.cssClass : "hot-food";
 }
 
-// Function to determine the icon based on the event's first tag
+// Card icon comes from the food type
 function getEventIcon(event) {
-    const firstTag = event.tags[0];
+    const foodType = getEventFoodType(event);
+    return foodType ? foodType.icon : "🍽️";
+}
 
-    if (firstTag === "HOT FOOD") {
-        return "🍕";
+// Readable labels for the category line: food type, dietary, other tags.
+// Allergens get their own badges below.
+function getCategoryLabels(event) {
+    const foodType = getEventFoodType(event);
+    return [
+        ...(foodType ? [foodType.label] : []),
+        ...getEventDietary(event).map(getDietaryLabel),
+        ...getEventOtherTags(event),
+    ];
+}
+
+function renderAllergenBadges(event) {
+    const allergens = getEventAllergens(event);
+
+    if (allergens.length === 0) {
+        return `<div class="alert-allergens is-empty">No allergens listed</div>`;
     }
 
-    if (firstTag === "SNACKS") {
-        return "🥯";
-    }
-
-    if (firstTag === "DESSERT") {
-        return "🧁";
-    }
-
-    if (firstTag === "DRINKS") {
-        return "🥤";
-    }
-
-    return "🍽️";
+    return `
+        <div class="alert-allergens">
+            <span class="alert-allergens-label">Contains:</span>
+            ${allergens.map(id =>
+                `<span class="allergen-badge">${escapeHtml(getAllergenLabel(id))}</span>`
+            ).join("")}
+        </div>
+    `;
 }
 
 // Function to format the event's start and end times
 function formatEventTime(startTime, endTime) {
+
     const start = new Date(startTime);
     const end = new Date(endTime);
-
     const today = new Date();
 
     const sameDay =
@@ -97,12 +116,20 @@ function formatEventTime(startTime, endTime) {
     })}, ${endTimeLabel}`;
 }
 
+function getLastEnd(event) {
+    return new Date(Math.max(...event.times.map(window => new Date(window[1]))));
+}
+
 // Function to determine the status label based on the event's start time
 function getStatusLabel(event) {
 
     const start = new Date(event.times[0][0]);
     const end = new Date(event.times[0][1]);
     const now = new Date();
+
+    if (now > getLastEnd(event)) {
+        return "Ended";
+    }
 
     // Event is currently active
     if (now >= start && now <= end) {
@@ -146,6 +173,30 @@ function eventHasAnyAllergen(event, allergenIds) {
     return getEventAllergens(event).some(id => allergenIds.includes(id));
 }
 
+// An event meets a restriction only if the reporter tagged it. No tag
+// means unknown, so it is hidden while that restriction is on.
+// Vegan food is vegetarian too.
+function eventMeetsDietary(event, dietaryIds) {
+    const eventDietary = getEventDietary(event);
+    if (eventDietary.includes("vegan")) eventDietary.push("vegetarian");
+    return dietaryIds.every(id => eventDietary.includes(id));
+}
+
+function updateDietaryHiddenNote(hiddenCount) {
+    if (!dietaryHiddenNote) return;
+
+    if (hiddenCount === 0) {
+        dietaryHiddenNote.hidden = true;
+        return;
+    }
+
+    const noun = hiddenCount === 1 ? "alert is" : "alerts are";
+    dietaryHiddenNote.innerHTML =
+        `${hiddenCount} ${noun} hidden because of the dietary restrictions in your settings. ` +
+        `<a href="settings.html#alert-settings">Manage dietary restrictions</a>`;
+    dietaryHiddenNote.hidden = false;
+}
+
 function updateHiddenNote(hiddenCount) {
     if (!allergenHiddenNote) return;
 
@@ -167,17 +218,21 @@ async function renderAlerts() {
     const userAllergens = await loadUserAllergens();
     const pageAllergens = Array.from(pageHiddenAllergens);
 
-    const safeForUser = allEvents.filter(
+    const pageDietary = Array.from(pageRequiredDietary);
+
+    const allergenSafe = allEvents.filter(
         event => !eventHasAnyAllergen(event, userAllergens)
+    );
+    const safeForUser = allergenSafe.filter(
+        event => eventMeetsDietary(event, userDietaryPrefs)
     );
     const visibleEvents = safeForUser.filter(
         event => !eventHasAnyAllergen(event, pageAllergens)
+            && eventMeetsDietary(event, pageDietary)
     );
 
-    allEvents = events;
-    await renderAlerts();
-
-    updateHiddenNote(allEvents.length - safeForUser.length);
+    updateHiddenNote(allEvents.length - allergenSafe.length);
+    updateDietaryHiddenNote(allergenSafe.length - safeForUser.length);
     displayEvents(visibleEvents, alertsList);
 
     if (visibleEvents.length === 0) {
@@ -214,8 +269,38 @@ async function renderAllergenFilter() {
     }).join("");
 }
 
+function renderDietaryFilter() {
+    if (!dietaryFilterContainer) return;
+
+    dietaryFilterContainer.innerHTML = DIETARY.map(diet => {
+        const fromSettings = userDietaryPrefs.includes(diet.id);
+        const checked = fromSettings || pageRequiredDietary.has(diet.id);
+
+        return `
+            <label
+                class="allergen-chip${fromSettings ? " is-locked" : ""}"
+                ${fromSettings ? 'title="Required by your dietary settings"' : ""}
+            >
+                <input
+                    type="checkbox"
+                    value="${diet.id}"
+                    ${checked ? "checked" : ""}
+                    ${fromSettings ? "disabled" : ""}
+                >
+                <span>${diet.label}</span>
+            </label>
+        `;
+    }).join("");
+}
+
+async function loadDietaryPrefs() {
+    userDietaryPrefs = getDietaryPrefs(await loadUserTagPrefs());
+    renderDietaryFilter();
+}
+
 async function refreshAllergenViews() {
     await renderAllergenFilter();
+    await loadDietaryPrefs();
     await renderAlerts();
 }
 
@@ -244,19 +329,71 @@ if (allergenFilterContainer) {
         }
     });
 
-    await renderAllergenFilter();
+    // No top-level await, classic script, where await outside an
+    // async function is a SyntaxError that stops the whole file.
+    renderAllergenFilter();
 }
 
+if (dietaryFilterContainer) {
+    dietaryFilterContainer.addEventListener("change", async event => {
+        const input = event.target;
+
+        if (input.checked) {
+            pageRequiredDietary.add(input.value);
+        } else {
+            pageRequiredDietary.delete(input.value);
+        }
+
+        await renderAlerts();
+    });
+
+    renderDietaryFilter();
+    loadDietaryPrefs().then(() => {
+        // Re-filter only once the alerts are on the page
+        if (eventsLoaded) renderAlerts();
+    });
+}
+
+function buildEventsUrl() {
+    const params = new URLSearchParams({ sort: eventQuery.sort });
+
+    if (eventQuery.foodType) params.set("food_type", eventQuery.foodType);
+    if (eventQuery.search) params.set("q", eventQuery.search);
+    if (eventQuery.includePast) params.set("include_past", "true");
+
+    return `${SERVER_EVENTS_URL}?${params}`;
+}
+
+function updateActiveCount() {
+    if (!activeAlertsCount) return;
+
+    const now = new Date();
+    const active = allEvents.filter(event => getLastEnd(event) >= now).length;
+    activeAlertsCount.textContent =
+        `${active} active ${active === 1 ? "alert" : "alerts"}`;
+}
+
+// Only the newest request may update the page, so a slow response for an
+// old search can't overwrite a newer one
+let latestLoad = 0;
+let eventsLoaded = false;
+
 async function loadEvents() {
+    const thisLoad = ++latestLoad;
+
     try {
-        const response = await fetch(SERVER_EVENTS_URL);
+        const response = await fetch(buildEventsUrl());
 
         if (!response.ok) {
             throw new Error("Failed to load events");
         }
 
         // Get events from the backend
-        allEvents = await response.json();
+        const events = await response.json();
+        if (thisLoad !== latestLoad) return;
+        allEvents = events;
+        eventsLoaded = true;
+        updateActiveCount();
 
         // Display events on the Alerts page
         if (alertsList) {
@@ -271,6 +408,50 @@ async function loadEvents() {
     } catch (error) {
         console.error("Error loading events:", error);
     }
+}
+
+// Toolbar: food type buttons, search, sort, and "Show ended"
+if (foodTypeFilter) {
+    foodTypeFilter.addEventListener("click", event => {
+        const button = event.target.closest("[data-food-type]");
+        if (!button) return;
+
+        foodTypeFilter.querySelectorAll("[data-food-type]").forEach(other => {
+            const isActive = other === button;
+            other.classList.toggle("active", isActive);
+            other.setAttribute("aria-pressed", String(isActive));
+        });
+
+        eventQuery.foodType = button.dataset.foodType;
+        loadEvents();
+    });
+}
+
+if (searchInput) {
+    let searchTimer;
+
+    searchInput.addEventListener("input", () => {
+        clearTimeout(searchTimer);
+        searchTimer = setTimeout(() => {
+            eventQuery.search = searchInput.value.trim();
+            loadEvents();
+        }, 250);
+    });
+}
+
+if (sortSelect) {
+    sortSelect.value = eventQuery.sort;
+    sortSelect.addEventListener("change", () => {
+        eventQuery.sort = sortSelect.value;
+        loadEvents();
+    });
+}
+
+if (includeEndedInput) {
+    includeEndedInput.addEventListener("change", () => {
+        eventQuery.includePast = includeEndedInput.checked;
+        loadEvents();
+    });
 }
 
 function displayEvents(events, container) {
@@ -298,8 +479,8 @@ function displayEvents(events, container) {
                 ${
                     event.image
                         ? `<img
-                            src="${event.image}"
-                            alt="${event.name}"
+                            src="${escapeHtml(event.image)}"
+                            alt="${escapeHtml(event.name)}"
                             class="alert-food-photo"
                         >`
                         : `
@@ -314,26 +495,28 @@ function displayEvents(events, container) {
 
                 <div class="alert-top-row">
                     <p class="alert-category">
-                        ${event.tags.join(" • ")}
+                        ${getCategoryLabels(event).map(escapeHtml).join(" • ")}
                     </p>
                 </div>
 
                 <h2>
-                    ${event.name}
+                    ${escapeHtml(event.name)}
                 </h2>
 
                 <p class="alert-host">
-                    by ${event.reporter}
+                    by ${escapeHtml(event.reporter)}
                 </p>
 
                 <p class="alert-description">
-                    ${event.description}
+                    ${escapeHtml(event.description)}
                 </p>
 
+                ${renderAllergenBadges(event)}
+
                 <div class="alert-meta">
-                    <span>📍 ${event.location}</span>
+                    <span>📍 ${escapeHtml(event.location)}</span>
                     <span>🕒 ${formattedTime}</span>
-                    <span>👥 Feeds about ${event.servings}</span>
+                    <span>👥 Feeds about ${escapeHtml(event.servings)}</span>
                 </div>
 
                 <div class="alert-card-footer">

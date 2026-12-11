@@ -7,6 +7,7 @@
     <title>Buzz Bitez</title>
     <script src="JavaScript/navigation.js" defer></script>
     <script src="JavaScript/allergens.js" defer></script>
+    <script src="JavaScript/tags.js" defer></script>
     <script src="JavaScript/broadcast.js" defer></script>
     <link rel="manifest" href="manifest.json"/>
     <link rel="stylesheet" href="css/style.css">
@@ -102,10 +103,10 @@
                         </label>
 
                         <select id="food-type" required>
-                            <option value="HOT FOOD">Meal</option>
-                            <option value="SNACKS">Snacks</option>
-                            <option value="DESSERT">Dessert</option>
-                            <option value="DRINKS">Drinks</option>
+                            <option value="meal">Meal</option>
+                            <option value="snacks">Snacks</option>
+                            <option value="dessert">Dessert</option>
+                            <option value="drinks">Drinks</option>
                         </select>
 
                     </div>
@@ -144,11 +145,31 @@
                     <legend>Allergens</legend>
 
                     <p class="allergen-hint">
-                        Please check off any known allergens this food may contain.
+                        Please check off any known allergens for this food
                     </p>
 
                     <div class="allergen-options" id="allergen-options"></div>
                 </fieldset>
+
+                <fieldset class="allergen-fieldset">
+                    <legend>Dietary restrictions</legend>
+
+                    <p class="allergen-hint">
+                        Check off any that ALL food meets.
+                    </p>
+
+                    <div class="allergen-options" id="dietary-options"></div>
+                </fieldset>
+
+                <label for="extra-tags">
+                    Extra tags
+                </label>
+
+                <input
+                    type="text"
+                    id="extra-tags"
+                    placeholder="e.g. pizza, bagels, boba (separate with commas)"
+                >
 
                 <label for="food-photo">
                     Food photo

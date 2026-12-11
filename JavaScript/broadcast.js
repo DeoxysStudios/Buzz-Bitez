@@ -1,4 +1,4 @@
-const SERVER_BASE_URL = "http://127.0.0.1:8000"; // TODO: Replace this url when we have an actual server
+// SERVER_BASE_URL and getUser come from allergens.js
 const SERVER_EVENTS_URL = SERVER_BASE_URL + "/events";
 
 // Get references to the form and its input fields
@@ -9,9 +9,11 @@ const broadcastStatus = document.getElementById("broadcast-status");
 const eventDateInput = document.getElementById("event-date");
 const foodPhotoInput = document.getElementById("food-photo");
 const allergenOptions = document.getElementById("allergen-options");
+const dietaryOptions = document.getElementById("dietary-options");
+const extraTagsInput = document.getElementById("extra-tags");
 
 
-// Set the minimum date and time for the start and end time inputs to the current date and time
+// Sets the minimum date and time for the start and end time inputs to the current date and time
 function setMinimumDateTime() {
     const now = new Date();
 
@@ -28,13 +30,7 @@ function setMinimumDateTime() {
     endTimeInput.min = currentDateTime;
 }
 
-// Get the logged in user
-const getUser = () => {
-    try { return JSON.parse(localStorage.getItem("bb-user") || sessionStorage.getItem("bb-user")); }
-    catch { return null; }
-};
-
-// Call the function to set the minimum date and time when the page loads
+// Calls the function to set the minimum date and time when the page loads
 setMinimumDateTime();
 
 function renderAllergenOptions() {
@@ -52,6 +48,34 @@ function getSelectedAllergenTags() {
     return Array.from(
         allergenOptions.querySelectorAll('input[name="allergens"]:checked')
     ).map(input => allergenToTag(input.value));
+}
+
+// Dietary restrictions use allergen chip styles
+function renderDietaryOptions() {
+    dietaryOptions.innerHTML = DIETARY.map(diet => `
+        <label class="allergen-chip">
+            <input type="checkbox" name="dietary" value="${diet.id}">
+            <span>${diet.label}</span>
+        </label>
+    `).join("");
+}
+
+renderDietaryOptions();
+
+function getSelectedDietaryTags() {
+    return Array.from(
+        dietaryOptions.querySelectorAll('input[name="dietary"]:checked')
+    ).map(input => dietToTag(input.value));
+}
+
+// "Pizza, bagels ,, Pizza" -> ["pizza", "bagels"]. The server also
+// normalizes, keeps request tidy
+function getExtraTags() {
+    const tags = extraTagsInput.value
+        .split(",")
+        .map(tag => tag.trim().replace(/\s+/g, " ").toLowerCase())
+        .filter(tag => tag.length > 0 && tag.length <= 50);
+    return Array.from(new Set(tags));
 }
 
 startTimeInput.addEventListener("change", function() {
@@ -108,10 +132,13 @@ broadcastForm.addEventListener("submit", async function(event) {
         return;
     }
 
+    // The food type goes in food_type only, tags hold dietary, allergen,
+    // and free-text tags
     const data = {
-         tags: [
-            document.getElementById("food-type").value,
-            ...getSelectedAllergenTags()
+        tags: [
+            ...getSelectedDietaryTags(),
+            ...getSelectedAllergenTags(),
+            ...getExtraTags()
         ],
 
         name:
@@ -143,16 +170,25 @@ broadcastForm.addEventListener("submit", async function(event) {
             document.getElementById("direct-messages").checked,
     };
 
-    const response = await fetch(SERVER_EVENTS_URL, {
-        method: "POST",
-        headers: {
-            "Content-Type": "application/json"
-        },
-        body: JSON.stringify(data)
-    });
+    broadcastStatus.textContent = "";
 
-    if (!response.ok)
-        throw Error(`Failed to upload new event. Status: ${response.status}`);
+    try {
+        const response = await fetch(SERVER_EVENTS_URL, {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify(data)
+        });
+
+        if (!response.ok)
+            throw Error(`Failed to upload new event. Status: ${response.status}`);
+    } catch (error) {
+        console.error(error);
+        broadcastStatus.textContent =
+            "Your alert could not be broadcast. Please check the form and try again.";
+        return;
+    }
 
     broadcastStatus.textContent =
         "Food alert broadcast successfully!";

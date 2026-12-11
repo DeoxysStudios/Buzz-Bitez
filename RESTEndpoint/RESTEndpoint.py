@@ -1,15 +1,17 @@
 import uuid
+from enum import Enum
 from typing import Annotated
 import os
 
 from starlette.middleware.sessions import SessionMiddleware
-from fastapi import Depends, FastAPI, HTTPException, Response, Request
+from fastapi import Depends, FastAPI, HTTPException, Query, Response, Request
 from pwdlib import PasswordHash
-from pydantic import AwareDatetime, BaseModel, EmailStr, Field, field_validator
+from pydantic import AwareDatetime, BaseModel, EmailStr, Field, field_validator, model_validator
 from sqlalchemy.orm import Session
 from fastapi.middleware.cors import CORSMiddleware
 
 import crud
+import tags as known_tags
 from db import get_db
 
 app = FastAPI()
@@ -74,6 +76,7 @@ class UserOut(BaseModel):
     full_name: str
     banned_until: str | None = None
     allergens: list[str]
+    tags: list[str] = []  # Settings preferences, see /me/tags
 
 class UserUpdate(BaseModel):
     email: EmailStr | None = None
@@ -116,7 +119,7 @@ class EventUpdate(BaseModel):
         "image": "",
         "enable_message_board": False,
         "allow_direct_messages": True,
-        "food_type": "Meal",
+        "food_type": "meal",
         "servings": 3
     }]}}
 
@@ -131,9 +134,29 @@ class EventUpdate(BaseModel):
     @field_validator("tags")
     @classmethod
     def tag_length(cls, tags: list[str]) -> list[str]:
+        tags = known_tags.normalize_event_tags(tags)
         if any(not 1 <= len(t) <= 50 for t in tags):
             raise ValueError("tags must be 1-50 characters")
         return tags
+
+    @field_validator("food_type")
+    @classmethod
+    def known_food_type(cls, food_type: str | None) -> str | None:
+        return known_tags.normalize_food_type(food_type)
+
+    @model_validator(mode="after")
+    def food_type_not_in_tags(self):
+        # The food type lives in food_type only. Older clients also put it in
+        # tags (e.g. "HOT FOOD"), so move it over instead of storing it twice.
+        rest = []
+        for tag in self.tags:
+            found = known_tags.food_type_id(tag)
+            if found is None:
+                rest.append(tag)
+            elif self.food_type is None:
+                self.food_type = found
+        self.tags = rest
+        return self
 
 
 class EventIn(EventUpdate):
@@ -147,11 +170,11 @@ class EventIn(EventUpdate):
         "location": "Student Union",
         "times": [["2026-10-10T12:00:00-04:00", "2026-10-10T14:00:00-04:00"]],
         "description": "Free pizza in the lobby.",
-        "tags": ["pizza", "vegetarian"],
+        "tags": ["pizza", "diet:vegetarian", "allergen:gluten"],
         "image": "",
         "enable_message_board": False,
         "allow_direct_messages": True,
-        "food_type": "Meal",
+        "food_type": "meal",
         "servings": 3
     }]}}
 
@@ -178,12 +201,12 @@ class EventOut(BaseModel):
         "location": "Student Union",
         "times": [["2026-10-10T12:00:00-04:00", "2026-10-10T14:00:00-04:00"]],
         "description": "Free pizza in the lobby.",
-        "tags": ["pizza", "vegetarian"],
+        "tags": ["pizza", "diet:vegetarian", "allergen:gluten"],
         "likes": [],
         "image": "",
         "enable_message_board": False,
         "allow_direct_messages": True,
-        "food_type": "Meal",
+        "food_type": "meal",
         "servings": 3
     }]}}
 
@@ -242,9 +265,38 @@ def delete_user(username: str, password: str, db: DB):
 
 # ---------- events ----------
 
+class EventSort(str, Enum):
+    newest = "newest"      # posted most recently
+    soon = "soon"          # happening now, then starting soonest
+    popular = "popular"    # most likes
+    servings = "servings"  # most food
+
+
 @app.get("/events", response_model=list[EventOut])
-def list_events(db: DB):
-    return crud.list_events(db)
+def list_events(
+    db: DB,
+    sort: EventSort = EventSort.newest,
+    food_type: Annotated[str | None, Query(description="meal, snacks, dessert, or drinks")] = None,
+    tag: Annotated[list[str], Query(description="Only events with every one of these tags. Repeat for more.")] = [],
+    exclude_tag: Annotated[list[str], Query(description="Hide events with any of these tags. Repeat for more.")] = [],
+    q: Annotated[str | None, Query(max_length=200, description="Search name, location, description, and tags")] = None,
+    include_past: Annotated[bool, Query(description="Also list events that have ended")] = False,
+):
+    try:
+        food_type = known_tags.normalize_food_type(food_type)
+        tag = [known_tags.normalize_tag(t) for t in tag if t.strip()]
+        exclude_tag = [known_tags.normalize_tag(t) for t in exclude_tag if t.strip()]
+    except ValueError as e:
+        raise HTTPException(422, str(e))
+    return crud.list_events(
+        db,
+        sort=sort.value,
+        food_type=food_type,
+        tags=tag,
+        exclude_tags=exclude_tag,
+        q=q,
+        include_past=include_past,
+    )
 
 
 @app.get("/events/{event_id}", response_model=EventOut, responses=NOT_FOUND)
@@ -309,6 +361,74 @@ def remove_like(event_id: uuid.UUID, username: str, db: DB):
     return Response(status_code=204)
 
 
+# ---------- tags ----------
+# GET /tags lists the known tags. A logged-in user's Settings preferences
+# (food types and dietary restrictions) are at /me/tags, so a user can
+# only read and change their own.
+
+class TagOption(BaseModel):
+    tag: str     # what to store or filter on, e.g. "diet:vegan"
+    id: str      # the bare id, e.g. "vegan" (also the events.food_type value for food types)
+    label: str   # for display, e.g. "Vegan"
+
+
+class TagVocabulary(BaseModel):
+    food_types: list[TagOption]
+    dietary: list[TagOption]
+    allergens: list[TagOption]
+
+
+class UserTagsIn(BaseModel):
+    tags: list[str] = Field(default=[], max_length=20)
+
+    model_config = {"json_schema_extra": {"examples": [{"tags": ["food:meal", "food:dessert", "diet:vegetarian"]}]}}
+
+    @field_validator("tags")
+    @classmethod
+    def known_preferences(cls, tags: list[str]) -> list[str]:
+        return list(dict.fromkeys(known_tags.normalize_preference_tag(t) for t in tags))
+
+
+class UserTagsOut(BaseModel):
+    username: str
+    tags: list[str]
+
+
+UNAUTHORIZED = {401: {"model": ErrorOut, "description": "Not logged in"}}
+
+
+def session_username(request: Request) -> str:
+    username = request.session.get("username")
+    if not username:
+        raise HTTPException(401, "Not logged in.")
+    return username
+
+
+@app.get("/tags", response_model=TagVocabulary)
+def list_tags():
+    return known_tags.vocabulary()
+
+
+@app.get("/me/tags", response_model=UserTagsOut, responses=UNAUTHORIZED)
+def get_my_tags(request: Request, db: DB):
+    username = session_username(request)
+    tags = crud.get_user_tags(db, username)
+    if tags is None:
+        request.session.clear()
+        raise HTTPException(401, "Session expired or invalid.")
+    return {"username": username, "tags": tags}
+
+
+@app.put("/me/tags", response_model=UserTagsOut, responses=UNAUTHORIZED)
+def set_my_tags(body: UserTagsIn, request: Request, db: DB):
+    username = session_username(request)
+    tags = crud.set_user_tags(db, username, body.tags)
+    if tags is None:
+        request.session.clear()
+        raise HTTPException(401, "Session expired or invalid.")
+    return {"username": username, "tags": tags}
+
+
 # ---------- login / sessions ----------
 
 class LoginIn(BaseModel):
@@ -370,5 +490,3 @@ def get_current_user(request: Request, db: DB):
 def logout(request: Request):
     request.session.clear()
     return Response(status_code=204)
-
-

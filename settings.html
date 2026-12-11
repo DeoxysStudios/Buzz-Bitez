@@ -7,6 +7,7 @@
     <title>Buzz Bitez</title>
     <script src="JavaScript/navigation.js" defer></script>
     <script src="JavaScript/allergens.js" defer></script>
+    <script src="JavaScript/tags.js" defer></script>
     <script src="JavaScript/settings.js" defer></script>
     <link rel="manifest" href="manifest.json"/>
     <link rel="stylesheet" href="css/style.css">
@@ -187,12 +188,18 @@
 
                 <div class="settings-card">
                     <h3>Food preferences</h3>
-                    <div class="settings-row">
-                        <div>
-                            <p class="settings-label">Food types</p>
-                            <p class="settings-value">... <!-- placeholder: hot food, snacks, dessert --></p>
-                        </div>
-                    </div>
+                    <p class="settings-value">
+                        Pick food types you want to hear about
+
+                    <div
+                        class="allergen-options settings-allergens"
+                        id="user-food-type-options"
+                        role="group"
+                        aria-label="Your food types"
+                    ></div>
+
+                    <p class="settings-value allergen-save-status" id="food-type-save-status" aria-live="polite"></p>
+
                     <div class="settings-row">
                         <div>
                             <p class="settings-label">Distance</p>
@@ -201,6 +208,23 @@
                         </div>
 
                     </div>
+                </div>
+
+                <div class="settings-card">
+                    <h3>Dietary restrictions</h3>
+                    <p class="settings-value">
+                        Select any you follow. Your Alerts page will only show
+                        alerts that meet all of them.
+                    </p>
+
+                    <div
+                        class="allergen-options settings-allergens"
+                        id="user-dietary-options"
+                        role="group"
+                        aria-label="Your dietary restrictions"
+                    ></div>
+
+                    <p class="settings-value allergen-save-status" id="dietary-save-status" aria-live="polite"></p>
                 </div>
 
                 <div class="settings-card">
