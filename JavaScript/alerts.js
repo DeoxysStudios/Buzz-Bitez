@@ -12,12 +12,19 @@ const sortSelect = document.getElementById("alerts-sort");
 const includeEndedInput = document.getElementById("include-ended");
 const activeAlertsCount = document.getElementById("active-alerts");
 
+const dietaryFilterContainer = document.getElementById("alert-dietary-filter");
+const dietaryHiddenNote = document.getElementById("dietary-hidden-note");
+
 let allEvents = [];
 const pageHiddenAllergens = new Set();
 
+// Dietary restrictions from Settings (locked on) plus any picked on this page
+let userDietaryPrefs = [];
+const pageRequiredDietary = new Set();
+
 // Sorting and filtering happen on the server (GET /events query params).
-// Allergens are hidden here in the browser because they depend on the
-// user's settings.
+// Allergens and dietary restrictions are applied here in the browser
+// because they depend on user settings
 const eventQuery = {
     sort: "soon",
     foodType: "",
@@ -166,6 +173,30 @@ function eventHasAnyAllergen(event, allergenIds) {
     return getEventAllergens(event).some(id => allergenIds.includes(id));
 }
 
+// An event meets a restriction only if the reporter tagged it. No tag
+// means unknown, so it is hidden while that restriction is on.
+// Vegan food is vegetarian too.
+function eventMeetsDietary(event, dietaryIds) {
+    const eventDietary = getEventDietary(event);
+    if (eventDietary.includes("vegan")) eventDietary.push("vegetarian");
+    return dietaryIds.every(id => eventDietary.includes(id));
+}
+
+function updateDietaryHiddenNote(hiddenCount) {
+    if (!dietaryHiddenNote) return;
+
+    if (hiddenCount === 0) {
+        dietaryHiddenNote.hidden = true;
+        return;
+    }
+
+    const noun = hiddenCount === 1 ? "alert is" : "alerts are";
+    dietaryHiddenNote.innerHTML =
+        `${hiddenCount} ${noun} hidden because of the dietary restrictions in your settings. ` +
+        `<a href="settings.html#alert-settings">Manage dietary restrictions</a>`;
+    dietaryHiddenNote.hidden = false;
+}
+
 function updateHiddenNote(hiddenCount) {
     if (!allergenHiddenNote) return;
 
@@ -187,14 +218,21 @@ async function renderAlerts() {
     const userAllergens = await loadUserAllergens();
     const pageAllergens = Array.from(pageHiddenAllergens);
 
-    const safeForUser = allEvents.filter(
+    const pageDietary = Array.from(pageRequiredDietary);
+
+    const allergenSafe = allEvents.filter(
         event => !eventHasAnyAllergen(event, userAllergens)
+    );
+    const safeForUser = allergenSafe.filter(
+        event => eventMeetsDietary(event, userDietaryPrefs)
     );
     const visibleEvents = safeForUser.filter(
         event => !eventHasAnyAllergen(event, pageAllergens)
+            && eventMeetsDietary(event, pageDietary)
     );
 
-    updateHiddenNote(allEvents.length - safeForUser.length);
+    updateHiddenNote(allEvents.length - allergenSafe.length);
+    updateDietaryHiddenNote(allergenSafe.length - safeForUser.length);
     displayEvents(visibleEvents, alertsList);
 
     if (visibleEvents.length === 0) {
@@ -231,8 +269,38 @@ async function renderAllergenFilter() {
     }).join("");
 }
 
+function renderDietaryFilter() {
+    if (!dietaryFilterContainer) return;
+
+    dietaryFilterContainer.innerHTML = DIETARY.map(diet => {
+        const fromSettings = userDietaryPrefs.includes(diet.id);
+        const checked = fromSettings || pageRequiredDietary.has(diet.id);
+
+        return `
+            <label
+                class="allergen-chip${fromSettings ? " is-locked" : ""}"
+                ${fromSettings ? 'title="Required by your dietary settings"' : ""}
+            >
+                <input
+                    type="checkbox"
+                    value="${diet.id}"
+                    ${checked ? "checked" : ""}
+                    ${fromSettings ? "disabled" : ""}
+                >
+                <span>${diet.label}</span>
+            </label>
+        `;
+    }).join("");
+}
+
+async function loadDietaryPrefs() {
+    userDietaryPrefs = getDietaryPrefs(await loadUserTagPrefs());
+    renderDietaryFilter();
+}
+
 async function refreshAllergenViews() {
     await renderAllergenFilter();
+    await loadDietaryPrefs();
     await renderAlerts();
 }
 
@@ -266,6 +334,26 @@ if (allergenFilterContainer) {
     renderAllergenFilter();
 }
 
+if (dietaryFilterContainer) {
+    dietaryFilterContainer.addEventListener("change", async event => {
+        const input = event.target;
+
+        if (input.checked) {
+            pageRequiredDietary.add(input.value);
+        } else {
+            pageRequiredDietary.delete(input.value);
+        }
+
+        await renderAlerts();
+    });
+
+    renderDietaryFilter();
+    loadDietaryPrefs().then(() => {
+        // Re-filter only once the alerts are on the page
+        if (eventsLoaded) renderAlerts();
+    });
+}
+
 function buildEventsUrl() {
     const params = new URLSearchParams({ sort: eventQuery.sort });
 
@@ -288,6 +376,7 @@ function updateActiveCount() {
 // Only the newest request may update the page, so a slow response for an
 // old search can't overwrite a newer one
 let latestLoad = 0;
+let eventsLoaded = false;
 
 async function loadEvents() {
     const thisLoad = ++latestLoad;
@@ -303,6 +392,7 @@ async function loadEvents() {
         const events = await response.json();
         if (thisLoad !== latestLoad) return;
         allEvents = events;
+        eventsLoaded = true;
         updateActiveCount();
 
         // Display events on the Alerts page
